@@ -161,7 +161,7 @@ await chk('dsh-llm 仍导出 createUserMessage（周期提醒构造消息）', (
 
 // —— Client 半 ——
 await chk('客户端 configForms 服务仍存在', () => {
-  has(`${DEPS}/dsh-client-ui-settings/lib/client.js`, /super\(ctx,\s*"configForms"\)/, 'configForms 服务定义');
+  has(`${DEPS}/dsh-client-ui-settings/lib/client.js`, /super\(ctx,\s*["'`]?configForms["'`]?\)/, 'configForms 服务定义');
 });
 
 await chk('configForms.get(entryId) 仍存在', () => {
@@ -182,7 +182,7 @@ await chk('客户端 locale.bind(ns) 仍存在', () => {
 
 await chk('内置界面语言仍只有 zh / en（自动模式的前提）', () => {
   const text = asar.text(`${DEPS}/dsh-client-locale/lib/client.js`);
-  assert.match(text, /LOCALE_IDS\s*=\s*\[[^\]]*"zh"[^\]]*"en"/, 'LOCALE_IDS 不再是 zh/en，自动模式的映射假设需要重算');
+  assert.match(text, /LOCALE_IDS\s*=\s*\[[^\]]*["'`]zh["'`][^\]]*["'`]en["'`]/, 'LOCALE_IDS 不再是 zh/en，自动模式的映射假设需要重算');
 });
 
 await chk('slot sidebar.footer.action 仍存在（侧栏快速切换）', () => {
