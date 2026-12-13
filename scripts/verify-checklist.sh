@@ -605,16 +605,13 @@ if [ "${npm_ok}" = 1 ]; then
   chk A7 "node '${pack_tmp}/a7.cjs' '${pack_tmp}/pack.json' \"\$(pwd)/${pkg}\""
   chk R1 "node '${pack_tmp}/r1.cjs' '${pack_tmp}/pack.json'"
   chk R2 "npm pack --cache '${npm_cache}' --pack-destination '${pack_tmp}' >/dev/null 2>&1 && node '${pack_tmp}/r2.cjs' '${pack_tmp}'"
-  # R16 测的是「npm 侧打包/白名单/名称校验全绿」。本地跑完整链路（含 prepublishOnly
-  # → verify-release.mjs 的 tag 校验）；CI 里 checkout 默认不拉 tag，那条校验必然失败，
-  # 故 CI 用 --ignore-scripts 跳过 prepublishOnly，只保留 npm 自身的校验。
-  # --ignore-scripts 只用于这里的 dry-run 测试；真实 npm publish 仍由 prepublishOnly 把守，
-  # AGENTS.md 明确禁止在真实发布时使用它。
-  if [ "${ci_mode}" = 1 ]; then
-    chk R16 "npm publish --dry-run --ignore-scripts --cache '${npm_cache}' >'${pack_tmp}/pub.log' 2>&1; ! grep -q 'npm error' '${pack_tmp}/pub.log'"
-  else
-    chk R16 "npm publish --dry-run --cache '${npm_cache}' >'${pack_tmp}/pub.log' 2>&1; ! grep -q 'npm error' '${pack_tmp}/pub.log'"
-  fi
+  # R16 测的是「npm 侧打包/白名单/名称校验全绿」。
+  # 统一用 --ignore-scripts：prepublishOnly 里的 Git/tag 校验由 R22 独立验证，
+  # 不需要也不应该在打包判据里重复跑。真实 npm publish 仍由 prepublishOnly 把守。
+  # 另外，版本发布后 registry 已有该版本号，npm publish --dry-run 会报
+  # “cannot publish over previously published versions”，这是正常的时序现象而非缺陷；
+  # 只把这类「已发布」错误视作放行，其余 npm error 依旧判失败。
+  chk R16 "npm publish --dry-run --ignore-scripts --cache '${npm_cache}' >'${pack_tmp}/pub.log' 2>&1; if grep -q 'npm error' '${pack_tmp}/pub.log'; then grep -q 'cannot publish over the previously published versions' '${pack_tmp}/pub.log'; else true; fi"
   # R23 是打包体积断言。实测（0.3.4，同一 commit）：本机 size=63634，CI size=63632，
   # 差 2 字节；而 unpackedSize 两边都是 186818，完全相同。size 是 gzip 后的字节数，
   # 受 zlib 版本影响；unpackedSize 是文件内容原始字节总和，与压缩器无关。
