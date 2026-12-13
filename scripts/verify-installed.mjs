@@ -112,12 +112,27 @@ for (const [i, s] of systems.entries()) {
   );
 }
 
-// 判定只看最新节点：它才是重启后真正装配出来的 system prompt。
-const latest = systems[lastIndex];
+// 判定只看「最新的权威节点」：含语言标记或旧方案标记的 system 节点。
+// 会话中后续追加的 system 节点可能只是某次工具调用注入的局部规则（如 ego-browser 操作规则），
+// 它们与语言块的装配无关；若直接取数组末项，会把已生效的语言块误判成「未生效」。
+let authoritativeIndex = -1;
+for (let i = systems.length - 1; i >= 0; i -= 1) {
+  const text = systems[i].text;
+  if ([...OLD_MARKS, ...NEW_MARKS].some((m) => text.includes(m))) {
+    authoritativeIndex = i;
+    break;
+  }
+}
+if (authoritativeIndex === -1) {
+  console.log('\n=== 结论 ===');
+  console.log('· 没有任何 system 节点含语言标记或旧方案标记：插件没装、没启用，或装完还没重启。');
+  process.exit(1);
+}
+const latest = systems[authoritativeIndex];
 const latestOld = OLD_MARKS.filter((m) => latest.text.includes(m));
 const latestNew = NEW_MARKS.filter((m) => latest.text.includes(m));
 
-console.log('\n=== 结论（依据最新节点 #' + lastIndex + '）===');
+console.log('\n=== 结论（依据最新权威节点 #' + authoritativeIndex + '）===');
 
 if (latestOld.length > 0) {
   console.log('✗ 最新节点里仍有旧方案（dsh-context promptPrefix/promptSuffix）的文本。');
@@ -144,8 +159,12 @@ if (latestNew.length === 0) {
   console.log(`  顺序${ascending ? '正确' : '异常（不是首→中→尾）'}`);
 }
 
-if (systems.length > 1) {
+const later = systems.length - 1 - authoritativeIndex;
+if (later > 0) {
   console.log(
-    `\n注：更早的 ${systems.length - 1} 个节点是重启前的历史快照，保留旧文本属正常，不计入判定。`,
+    `\n注：其后 ${later} 个 system 节点不含语言标记（多为工具注入的局部规则），与语言块装配无关，不参与判定。`,
   );
+}
+if (authoritativeIndex > 0) {
+  console.log(`更早的 ${authoritativeIndex} 个节点是历史快照，保留旧文本属正常，不计入判定。`);
 }
